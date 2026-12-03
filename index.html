@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le piante del nostro giardino</title>
+<style>
+  /* =========================================================
+     APP "LE PIANTE DEL NOSTRO GIARDINO" - Classe 3B
+     Gli studenti modificano SOLO le parti indicate con
+     >>> DA MODIFICARE <<<  (indirizzo del modello e schede piante)
+     ========================================================= */
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Verdana, Arial, sans-serif;
+    font-size: 18px;
+    line-height: 1.6;
+    background: #f1f7ee;
+    color: #1e2b1a;
+  }
+  header {
+    background: #2f6b2a;
+    color: #fff;
+    padding: 16px;
+    text-align: center;
+  }
+  header h1 { margin: 0; font-size: 24px; }
+  header p { margin: 4px 0 0; font-size: 15px; opacity: .9; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px; }
+  .pulsanti { display: flex; flex-direction: column; gap: 12px; }
+  button, .btn {
+    display: block;
+    width: 100%;
+    padding: 16px;
+    font-size: 20px;
+    font-family: inherit;
+    font-weight: bold;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .btn-foto { background: #2f6b2a; color: #fff; }
+  .btn-live { background: #fff; color: #2f6b2a; border: 3px solid #2f6b2a; }
+  .btn-stop { background: #b33a2b; color: #fff; }
+  input[type=file] { display: none; }
+  #anteprima {
+    width: 100%;
+    margin-top: 16px;
+    border-radius: 12px;
+    display: none;
+    background: #000;
+  }
+  #stato { margin-top: 12px; text-align: center; font-size: 16px; color: #555; }
+  .scheda {
+    margin-top: 16px;
+    background: #fff;
+    border-radius: 12px;
+    padding: 16px;
+    border-left: 8px solid #2f6b2a;
+    box-shadow: 0 2px 6px rgba(0,0,0,.08);
+    display: none;
+  }
+  .scheda h2 { margin: 0 0 4px; font-size: 26px; }
+  .scheda .scientifico { font-style: italic; color: #555; margin: 0 0 12px; }
+  .scheda .sicurezza { font-weight: bold; font-size: 20px; }
+  .scheda.incerta { border-left-color: #c98a00; }
+  .barra { height: 14px; background: #e3e3e3; border-radius: 7px; overflow: hidden; margin: 4px 0 10px; }
+  .barra > div { height: 100%; background: #2f6b2a; }
+  .classifica { margin-top: 16px; font-size: 15px; }
+  .classifica .riga { margin-bottom: 6px; }
+  .fps { text-align: center; font-size: 14px; color: #555; margin-top: 6px; }
+  footer { text-align: center; font-size: 13px; color: #666; padding: 24px 16px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Le piante del nostro giardino</h1>
+  <p>Classe 3B - riconoscimento con Teachable Machine</p>
+</header>
+
+<main>
+  <div class="pulsanti">
+    <label class="btn btn-foto" for="scatta">Scatta o scegli una foto</label>
+    <input type="file" id="scatta" accept="image/*" capture="environment">
+    <button class="btn-live" id="btnLive" type="button">Modalita' video in diretta</button>
+  </div>
+
+  <video id="video" playsinline muted style="display:none"></video>
+  <canvas id="anteprima"></canvas>
+  <div class="fps" id="fps"></div>
+  <div id="stato">Caricamento del modello in corso...</div>
+
+  <div class="scheda" id="scheda">
+    <h2 id="nome"></h2>
+    <p class="scientifico" id="scientifico"></p>
+    <div class="sicurezza" id="sicurezza"></div>
+    <div class="barra"><div id="barraSicurezza" style="width:0%"></div></div>
+    <p id="descrizione"></p>
+    <p id="dove"></p>
+    <p id="curiosita"></p>
+  </div>
+
+  <div class="classifica" id="classifica"></div>
+</main>
+
+<footer>Progetto TPSIT - ITT S. Pertini - Classe 3B</footer>
+
+<!-- Librerie: TensorFlow.js e libreria immagini di Teachable Machine -->
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.3/dist/teachablemachine-image.min.js"></script>
+
+<script>
+/* =========================================================
+   >>> DA MODIFICARE 1 <<<
+   Incolla qui il link del modello che Teachable Machine vi da'
+   dopo "Esporta modello" > "Carica il mio modello".
+   Deve finire con la barra /
+   ========================================================= */
+const MODELLO_URL = "https://teachablemachine.withgoogle.com/models/INCOLLA-QUI-IL-CODICE/";
+
+/* =========================================================
+   >>> DA MODIFICARE 2 <<<
+   Una scheda per ogni classe del modello.
+   Il nome tra virgolette prima dei due punti deve essere
+   IDENTICO al nome della classe in Teachable Machine
+   (stesse maiuscole, stessi spazi).
+   ========================================================= */
+const PIANTE = {
+  "Alloro": {
+    nome: "Alloro",
+    scientifico: "Laurus nobilis",
+    descrizione: "Arbusto sempreverde. Foglie dure, lucide, profumate se spezzate.",
+    dove: "Dove si trova: vicino all'ingresso principale.",
+    curiosita: "Curiosita': con le sue foglie si facevano le corone per i poeti e gli atleti."
+  },
+  "Pino": {
+    nome: "Pino",
+    scientifico: "Pinus pinea",
+    descrizione: "Albero sempreverde con foglie ad ago lunghe, riunite a due a due.",
+    dove: "Dove si trova: lato del campo sportivo.",
+    curiosita: "Curiosita': i pinoli sono i semi contenuti nelle sue pigne."
+  },
+  "Oleandro": {
+    nome: "Oleandro",
+    scientifico: "Nerium oleander",
+    descrizione: "Arbusto sempreverde con foglie lunghe e strette. ATTENZIONE: e' velenoso, non toccare la bocca dopo averlo toccato.",
+    dove: "Dove si trova: lungo la recinzione.",
+    curiosita: "Curiosita': resiste molto bene al caldo e alla siccita'."
+  },
+  "Edera": {
+    nome: "Edera",
+    scientifico: "Hedera helix",
+    descrizione: "Pianta rampicante sempreverde. Foglie a forma di cuore o con 3-5 punte.",
+    dove: "Dove si trova: sul muro del cortile.",
+    curiosita: "Curiosita': si arrampica grazie a piccole radici che si attaccano ai muri."
+  }
+};
+
+/* Nome della classe "di scarto" (sfondo, prato, muri, altre cose) */
+const CLASSE_ALTRO = "Altro";
+
+/* Sotto questa percentuale l'app dice "non sono sicuro" */
+const SOGLIA = 0.70;
+
+/* =========================================================
+   DA QUI IN POI NON SERVE MODIFICARE NULLA
+   ========================================================= */
+let modello = null;
+let streamVideo = null;
+let liveAttivo = false;
+let ultimoTempo = 0;
+let contaFotogrammi = 0;
+
+const stato = document.getElementById("stato");
+const canvas = document.getElementById("anteprima");
+const ctx = canvas.getContext("2d");
+const video = document.getElementById("video");
+const btnLive = document.getElementById("btnLive");
+
+async function caricaModello() {
+  try {
+    modello = await tmImage.load(MODELLO_URL + "model.json", MODELLO_URL + "metadata.json");
+    stato.textContent = "Modello pronto: " + modello.getTotalClasses() + " classi. Scatta una foto!";
+  } catch (e) {
+    stato.textContent = "Errore: non riesco a caricare il modello. Controlla il link MODELLO_URL e la connessione internet.";
+    console.error(e);
+  }
+}
+
+/* Disegna un'immagine nel riquadro quadrato (come in Teachable Machine) */
+function disegnaQuadrato(sorgente, larghezza, altezza) {
+  const lato = Math.min(larghezza, altezza);
+  const sx = (larghezza - lato) / 2;
+  const sy = (altezza - lato) / 2;
+  canvas.width = 400;
+  canvas.height = 400;
+  ctx.drawImage(sorgente, sx, sy, lato, lato, 0, 0, 400, 400);
+  canvas.style.display = "block";
+}
+
+async function classifica() {
+  if (!modello) return;
+  const risultati = await modello.predict(canvas);
+  risultati.sort((a, b) => b.probability - a.probability);
+  mostraRisultato(risultati);
+}
+
+function mostraRisultato(risultati) {
+  const migliore = risultati[0];
+  const scheda = document.getElementById("scheda");
+  const perc = Math.round(migliore.probability * 100);
+  const info = PIANTE[migliore.className];
+
+  scheda.style.display = "block";
+  document.getElementById("barraSicurezza").style.width = perc + "%";
+
+  if (migliore.className === CLASSE_ALTRO || migliore.probability < SOGLIA) {
+    scheda.classList.add("incerta");
+    document.getElementById("nome").textContent = "Non sono sicuro";
+    document.getElementById("scientifico").textContent = "";
+    document.getElementById("sicurezza").textContent = "Ipotesi migliore: " + migliore.className + " (" + perc + "%)";
+    document.getElementById("descrizione").textContent = "Prova ad avvicinarti alla pianta, inquadra bene una foglia o la pianta intera, con una buona luce.";
+    document.getElementById("dove").textContent = "";
+    document.getElementById("curiosita").textContent = "";
+  } else {
+    scheda.classList.remove("incerta");
+    document.getElementById("nome").textContent = info ? info.nome : migliore.className;
+    document.getElementById("scientifico").textContent = info ? info.scientifico : "";
+    document.getElementById("sicurezza").textContent = "Sicurezza: " + perc + "%";
+    document.getElementById("descrizione").textContent = info ? info.descrizione : "Scheda non ancora scritta per questa pianta.";
+    document.getElementById("dove").textContent = info ? info.dove : "";
+    document.getElementById("curiosita").textContent = info ? info.curiosita : "";
+  }
+
+  let html = "<strong>Tutte le classi:</strong>";
+  risultati.forEach(r => {
+    const p = Math.round(r.probability * 100);
+    html += '<div class="riga">' + r.className + " - " + p + '%<div class="barra"><div style="width:' + p + '%"></div></div></div>';
+  });
+  document.getElementById("classifica").innerHTML = html;
+}
+
+/* --- MODALITA' FOTO --- */
+document.getElementById("scatta").addEventListener("change", function (evento) {
+  const file = evento.target.files[0];
+  if (!file) return;
+  fermaLive();
+  const img = new Image();
+  img.onload = async function () {
+    disegnaQuadrato(img, img.naturalWidth, img.naturalHeight);
+    stato.textContent = "Foto analizzata.";
+    await classifica();
+    URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(file);
+});
+
+/* --- MODALITA' VIDEO IN DIRETTA (sequenza di fotogrammi) --- */
+btnLive.addEventListener("click", async function () {
+  if (liveAttivo) { fermaLive(); return; }
+  try {
+    streamVideo = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "environment" }, audio: false
+    });
+    video.srcObject = streamVideo;
+    await video.play();
+    liveAttivo = true;
+    btnLive.textContent = "Ferma il video";
+    btnLive.className = "btn-stop";
+    stato.textContent = "Video in diretta: inquadra una pianta.";
+    ultimoTempo = performance.now();
+    contaFotogrammi = 0;
+    requestAnimationFrame(cicloLive);
+  } catch (e) {
+    stato.textContent = "Non riesco ad aprire la fotocamera. Serve un sito https e il permesso alla fotocamera. Usa il pulsante 'Scatta una foto'.";
+    console.error(e);
+  }
+});
+
+async function cicloLive() {
+  if (!liveAttivo) return;
+  if (video.videoWidth > 0) {
+    disegnaQuadrato(video, video.videoWidth, video.videoHeight);
+    await classifica();
+    contaFotogrammi++;
+    const ora = performance.now();
+    if (ora - ultimoTempo >= 1000) {
+      document.getElementById("fps").textContent = "Fotogrammi analizzati al secondo: " + contaFotogrammi;
+      contaFotogrammi = 0;
+      ultimoTempo = ora;
+    }
+  }
+  requestAnimationFrame(cicloLive);
+}
+
+function fermaLive() {
+  liveAttivo = false;
+  if (streamVideo) streamVideo.getTracks().forEach(t => t.stop());
+  streamVideo = null;
+  btnLive.textContent = "Modalita' video in diretta";
+  btnLive.className = "btn-live";
+  document.getElementById("fps").textContent = "";
+}
+
+caricaModello();
+</script>
+</body>
+</html>

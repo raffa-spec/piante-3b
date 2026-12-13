@@ -217,7 +217,15 @@ function mostraRisultato(risultati) {
   scheda.style.display = "block";
   document.getElementById("barraSicurezza").style.width = perc + "%";
 
-  if (migliore.className === CLASSE_ALTRO || migliore.probability < SOGLIA) {
+  if (migliore.className === CLASSE_ALTRO && migliore.probability >= SOGLIA) {
+    scheda.classList.add("incerta");
+    document.getElementById("nome").textContent = "Non e' una delle nostre piante";
+    document.getElementById("scientifico").textContent = "";
+    document.getElementById("sicurezza").textContent = "Classe Altro (" + perc + "%)";
+    document.getElementById("descrizione").textContent = "Inquadra una delle piante del giardino della scuola.";
+    document.getElementById("dove").textContent = "";
+    document.getElementById("curiosita").textContent = "";
+  } else if (migliore.className === CLASSE_ALTRO || migliore.probability < SOGLIA) {
     scheda.classList.add("incerta");
     document.getElementById("nome").textContent = "Non sono sicuro";
     document.getElementById("scientifico").textContent = "";
